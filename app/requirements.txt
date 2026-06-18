@@ -1,0 +1,3 @@
+# No third-party dependencies yet — the app uses only the Python stdlib.
+# Kept as a file so the multi-stage Docker build pattern works unchanged
+# when we add deps (e.g. an AI client) in later milestones.

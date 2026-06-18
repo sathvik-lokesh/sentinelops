@@ -1,0 +1,59 @@
+# SentinelOps
+
+A self-healing Kubernetes platform: real-time telemetry → AI anomaly detection →
+automatic remediation (restart / scale / roll back). Built to run **free** on local
+k3s, with real Microsoft Azure services (Monitor, Key Vault, OpenAI) woven in.
+
+> Status: **M1 in progress** — Docker + local Kubernetes foundation.
+
+## Milestones
+- **M1** Foundations — Docker multi-stage build + app on local k3s. *(current)*
+- **M2** Real-time telemetry — Prometheus + Grafana + Azure Monitor.
+- **M3** AI anomaly detection — analyzer (local Ollama or Azure OpenAI).
+- **M4** Self-healing — KEDA/HPA + a custom operator that auto-mitigates.
+- **M5** GitOps + IaC — Argo CD, GitHub Actions, Terraform, Key Vault; optional real-AKS finale.
+
+## Architecture (M1)
+```
+        curl / attack.sh
+              │
+              ▼
+   ┌─────────────────────┐     k3s (local, free)
+   │  Service: target    │
+   │  (ClusterIP :80)    │
+   └─────────┬───────────┘
+             │
+     ┌───────┴────────┐
+     ▼                ▼
+ ┌────────┐      ┌────────┐   Deployment: target (2 replicas)
+ │ pod    │      │ pod    │   image: sentinelops/target:dev
+ │ :8080  │      │ :8080  │   /  /work  /health  /metrics
+ └────────┘      └────────┘
+```
+
+## Quick start (after the one-time install — see SETUP below)
+```bash
+make up        # build image -> import into k3s -> deploy -> wait for ready
+make status    # see pods + service
+make forward   # expose service at http://localhost:8080  (separate terminal)
+curl localhost:8080/        # normal response
+curl localhost:8080/metrics # Prometheus metrics
+make down      # tear everything down
+```
+
+## SETUP (one-time, needs sudo)
+See the commands your assistant provided, or:
+1. Install Docker Engine (WSL2).
+2. Install k3s (`curl -sfL https://get.k3s.io | sh -`).
+
+## Layout
+```
+app/        target service (stdlib HTTP + Prometheus metrics) + multi-stage Dockerfile
+k8s/        namespace, deployment, service manifests
+scripts/    attack.sh — traffic / flood generator
+Makefile    control panel (make help)
+```
+
+## Cost
+Local k3s = free. Azure pieces use the Azure for Students $100 credit (no card),
+and the optional real-AKS demo runs on spot nodes then `terraform destroy` (cents).
