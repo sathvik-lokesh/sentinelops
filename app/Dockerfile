@@ -6,7 +6,9 @@ FROM python:3.12-slim AS builder
 WORKDIR /build
 COPY requirements.txt .
 # Install into a prefix we can copy into the final stage.
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+# `mkdir -p /install` guarantees the dir exists even when requirements.txt is
+# empty (no deps yet), so the later COPY --from=builder never fails.
+RUN mkdir -p /install && pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # --- Stage 2: runtime --------------------------------------------------------
 FROM python:3.12-slim AS runtime
