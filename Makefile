@@ -3,6 +3,7 @@
 
 IMAGE      := sentinelops/target:dev
 NS         := sentinelops
+MON_NS     := monitoring
 KUBECTL    := sudo k3s kubectl
 APP_DIR    := app
 
@@ -63,10 +64,40 @@ demo: ## (M1) curl the running service a few times
 	    -s http://target.$(NS).svc.cluster.local/ || true ; \
 	done
 
+## --- M2 targets (monitoring) ---
+
+.PHONY: monitor
+monitor: ## Deploy Prometheus + Grafana into the monitoring namespace
+	$(KUBECTL) apply -f k8s/monitoring.yaml
+	@echo ">> Waiting for monitoring stack to become ready..."
+	$(KUBECTL) -n $(MON_NS) rollout status deployment/prometheus --timeout=120s
+	$(KUBECTL) -n $(MON_NS) rollout status deployment/grafana --timeout=120s
+	@$(MAKE) monitor-status
+
+.PHONY: monitor-status
+monitor-status: ## Show monitoring pods/services
+	@$(KUBECTL) -n $(MON_NS) get pods -o wide
+	@echo "---"
+	@$(KUBECTL) -n $(MON_NS) get svc
+
+.PHONY: prom
+prom: ## Port-forward Prometheus to localhost:9090
+	@echo ">> Open http://localhost:9090/targets  (Ctrl-C to stop)"
+	$(KUBECTL) -n $(MON_NS) port-forward svc/prometheus 9090:9090
+
+.PHONY: grafana
+grafana: ## Port-forward Grafana to localhost:3000 (admin/admin)
+	@echo ">> Open http://localhost:3000  -> dashboard 'SentinelOps — Target Service'  (Ctrl-C to stop)"
+	$(KUBECTL) -n $(MON_NS) port-forward svc/grafana 3000:3000
+
+.PHONY: monitor-down
+monitor-down: ## Delete the monitoring namespace
+	-$(KUBECTL) delete namespace $(MON_NS)
+
 .PHONY: down
 down: ## Delete all SentinelOps resources from the cluster
 	-$(KUBECTL) delete namespace $(NS)
 
 .PHONY: clean
-clean: down ## Down + remove local image
+clean: down monitor-down ## Down + remove monitoring + local image
 	-docker rmi $(IMAGE)

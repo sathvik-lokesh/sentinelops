@@ -4,11 +4,11 @@ A self-healing Kubernetes platform: real-time telemetry → AI anomaly detection
 automatic remediation (restart / scale / roll back). Built to run **free** on local
 k3s, with real Microsoft Azure services (Monitor, Key Vault, OpenAI) woven in.
 
-> Status: **M1 in progress** — Docker + local Kubernetes foundation.
+> Status: **M2 in progress** — real-time telemetry with Prometheus + Grafana.
 
 ## Milestones
-- **M1** Foundations — Docker multi-stage build + app on local k3s. *(current)*
-- **M2** Real-time telemetry — Prometheus + Grafana + Azure Monitor.
+- **M1** Foundations — Docker multi-stage build + app on local k3s. ✅
+- **M2** Real-time telemetry — Prometheus + Grafana (local) + Azure Monitor. *(current)*
 - **M3** AI anomaly detection — analyzer (local Ollama or Azure OpenAI).
 - **M4** Self-healing — KEDA/HPA + a custom operator that auto-mitigates.
 - **M5** GitOps + IaC — Argo CD, GitHub Actions, Terraform, Key Vault; optional real-AKS finale.
@@ -40,6 +40,20 @@ curl localhost:8080/        # normal response
 curl localhost:8080/metrics # Prometheus metrics
 make down      # tear everything down
 ```
+
+## Monitoring (M2)
+```bash
+make monitor   # deploy Prometheus + Grafana into the `monitoring` namespace
+make prom      # port-forward Prometheus -> http://localhost:9090/targets
+make grafana   # port-forward Grafana    -> http://localhost:3000  (admin/admin)
+```
+Prometheus auto-discovers the target pods via their `prometheus.io/*` annotations
+and scrapes `sentinel_*` metrics every 5s. Grafana ships a pre-provisioned
+datasource + the **"SentinelOps — Target Service"** dashboard (request rate, error
+rate, in-flight, latency, pods-up). Generate live data with `make forward` +
+`./scripts/attack.sh flood` in another terminal and watch the graphs move.
+
+Both run with `emptyDir` storage and tiny resource caps to stay light on 8GB RAM.
 
 ## SETUP (one-time, needs sudo)
 See the commands your assistant provided, or:
