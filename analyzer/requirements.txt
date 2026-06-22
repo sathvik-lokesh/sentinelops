@@ -1,0 +1,3 @@
+# No third-party dependencies — the analyzer uses only the Python stdlib
+# (urllib for both Prometheus queries and the OpenAI-compatible AI call).
+# Kept so the multi-stage Docker build pattern works unchanged if deps are added.

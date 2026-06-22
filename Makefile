@@ -2,10 +2,12 @@
 # Usage: make <target>.  Run `make help` to list everything.
 
 IMAGE      := sentinelops/target:dev
+ANALYZER_IMAGE := sentinelops/analyzer:dev
 NS         := sentinelops
 MON_NS     := monitoring
 KUBECTL    := sudo k3s kubectl
 APP_DIR    := app
+ANALYZER_DIR := analyzer
 
 .DEFAULT_GOAL := help
 
@@ -94,10 +96,44 @@ grafana: ## Port-forward Grafana to localhost:3000 (admin/admin)
 monitor-down: ## Delete the monitoring namespace
 	-$(KUBECTL) delete namespace $(MON_NS)
 
+## --- M3 targets (AI anomaly analyzer) ---
+
+.PHONY: analyzer-build
+analyzer-build: ## Build the analyzer Docker image
+	docker build -t $(ANALYZER_IMAGE) $(ANALYZER_DIR)
+
+.PHONY: analyzer-import
+analyzer-import: ## Import the analyzer image into k3s containerd
+	docker save $(ANALYZER_IMAGE) -o /tmp/sentinel-analyzer.tar
+	sudo k3s ctr images import /tmp/sentinel-analyzer.tar
+	rm -f /tmp/sentinel-analyzer.tar
+
+.PHONY: analyzer
+analyzer: analyzer-build analyzer-import ## Build + import + deploy the analyzer
+	$(KUBECTL) apply -f k8s/analyzer.yaml
+	@echo ">> Waiting for analyzer to become ready..."
+	$(KUBECTL) -n $(NS) rollout status deployment/analyzer --timeout=90s
+	@$(KUBECTL) -n $(NS) get pods -l app=analyzer -o wide
+
+.PHONY: analyzer-logs
+analyzer-logs: ## Tail analyzer verdict logs
+	$(KUBECTL) -n $(NS) logs -l app=analyzer -f
+
+.PHONY: verdicts
+verdicts: ## Print the analyzer's current verdicts (JSON, headless)
+	@$(KUBECTL) -n $(NS) run verdicts-$$$$ --rm -i --restart=Never \
+	  --image=curlimages/curl -- \
+	  -s http://analyzer.$(NS).svc.cluster.local/verdicts
+
+.PHONY: analyzer-redeploy
+analyzer-redeploy: analyzer-build analyzer-import ## Rebuild image + restart analyzer (picks up code/secret changes)
+	$(KUBECTL) -n $(NS) rollout restart deployment/analyzer
+	$(KUBECTL) -n $(NS) rollout status deployment/analyzer --timeout=90s
+
 .PHONY: down
 down: ## Delete all SentinelOps resources from the cluster
 	-$(KUBECTL) delete namespace $(NS)
 
 .PHONY: clean
-clean: down monitor-down ## Down + remove monitoring + local image
-	-docker rmi $(IMAGE)
+clean: down monitor-down ## Down + remove monitoring + local images
+	-docker rmi $(IMAGE) $(ANALYZER_IMAGE)

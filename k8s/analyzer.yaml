@@ -1,0 +1,88 @@
+# SentinelOps — M3 analyzer.
+# Polls Prometheus, classifies pods (AI layer if the `analyzer-ai` secret exists,
+# deterministic rules otherwise), and exposes verdicts + its own metrics.
+# Lives in the sentinelops namespace alongside the target it watches.
+#
+# Enable the AI layer (optional, free with a Groq key):
+#   kubectl -n sentinelops create secret generic analyzer-ai \
+#     --from-literal=AI_ENABLED=true \
+#     --from-literal=OPENAI_BASE_URL=https://api.groq.com/openai/v1 \
+#     --from-literal=OPENAI_API_KEY=gsk_... \
+#     --from-literal=OPENAI_MODEL=llama-3.3-70b-versatile
+#   kubectl -n sentinelops rollout restart deployment/analyzer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analyzer
+  namespace: sentinelops
+  labels:
+    app: analyzer
+    app.kubernetes.io/part-of: sentinelops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: analyzer
+  template:
+    metadata:
+      labels:
+        app: analyzer
+      annotations:
+        # Scrape the analyzer's own metrics (anomaly signal for Grafana + M4).
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: analyzer
+          image: sentinelops/analyzer:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PROM_URL
+              value: "http://prometheus.monitoring.svc.cluster.local:9090"
+            - name: POLL_INTERVAL
+              value: "10"
+          # AI creds (AI_ENABLED, OPENAI_*) loaded from this secret IF it exists.
+          # optional: true means the pod starts fine without it -> rules-only mode.
+          envFrom:
+            - secretRef:
+                name: analyzer-ai
+                optional: true
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "48Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analyzer
+  namespace: sentinelops
+  labels:
+    app: analyzer
+spec:
+  selector:
+    app: analyzer
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+  type: ClusterIP

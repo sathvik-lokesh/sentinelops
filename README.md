@@ -4,12 +4,12 @@ A self-healing Kubernetes platform: real-time telemetry → AI anomaly detection
 automatic remediation (restart / scale / roll back). Built to run **free** on local
 k3s, with real Microsoft Azure services (Monitor, Key Vault, OpenAI) woven in.
 
-> Status: **M2 in progress** — real-time telemetry with Prometheus + Grafana.
+> Status: **M3 in progress** — AI anomaly detection (analyzer service).
 
 ## Milestones
 - **M1** Foundations — Docker multi-stage build + app on local k3s. ✅
-- **M2** Real-time telemetry — Prometheus + Grafana (local) + Azure Monitor. *(current)*
-- **M3** AI anomaly detection — analyzer (local Ollama or Azure OpenAI).
+- **M2** Real-time telemetry — Prometheus + Grafana (local ✅) + Azure Monitor (M2b, pending).
+- **M3** AI anomaly detection — analyzer service: Prometheus → rules + LLM → verdicts. *(current)*
 - **M4** Self-healing — KEDA/HPA + a custom operator that auto-mitigates.
 - **M5** GitOps + IaC — Argo CD, GitHub Actions, Terraform, Key Vault; optional real-AKS finale.
 
@@ -55,6 +55,35 @@ rate, in-flight, latency, pods-up). Generate live data with `make forward` +
 
 Both run with `emptyDir` storage and tiny resource caps to stay light on 8GB RAM.
 
+## AI anomaly analyzer (M3)
+A stdlib-only service that polls Prometheus, classifies each target pod, and emits
+structured **verdicts** (`type` + `severity` + recommended `action` + `reason`).
+Detection is two-layered: deterministic **rules** always run; an optional **LLM**
+layer (any OpenAI-compatible endpoint) takes over when enabled, falling back to
+rules on any error.
+
+```bash
+make analyzer        # build + import + deploy the analyzer (rules-only by default)
+make analyzer-logs   # watch live verdicts
+make verdicts        # dump current verdicts as JSON (headless)
+```
+The analyzer exposes `/verdicts` (JSON) and `/metrics` — including
+`sentinel_analyzer_anomaly{pod,type,severity,action}`, the signal **M4's
+self-healing operator** will act on. Its metrics are auto-scraped by Prometheus.
+
+Enable the AI layer (free with a Groq key; Azure OpenAI wired in at M2b):
+```bash
+sudo k3s kubectl -n sentinelops create secret generic analyzer-ai \
+  --from-literal=AI_ENABLED=true \
+  --from-literal=OPENAI_BASE_URL=https://api.groq.com/openai/v1 \
+  --from-literal=OPENAI_API_KEY=gsk_... \
+  --from-literal=OPENAI_MODEL=llama-3.3-70b-versatile
+make analyzer-redeploy    # restart so it picks up the secret
+```
+
+Recommended actions by anomaly type: `pod_down → restart`, `error_spike → rollback`,
+`latency_degradation`/`overload`/`traffic_flood → scale_out`.
+
 ## SETUP (one-time, needs sudo)
 See the commands your assistant provided, or:
 1. Install Docker Engine (WSL2).
@@ -63,7 +92,8 @@ See the commands your assistant provided, or:
 ## Layout
 ```
 app/        target service (stdlib HTTP + Prometheus metrics) + multi-stage Dockerfile
-k8s/        namespace, deployment, service manifests
+analyzer/   M3 AI anomaly analyzer (prometheus client, rules, AI layer, HTTP server)
+k8s/        namespace, deployment, service, monitoring + analyzer manifests
 scripts/    attack.sh — traffic / flood generator
 Makefile    control panel (make help)
 ```
