@@ -130,6 +130,24 @@ analyzer-redeploy: analyzer-build analyzer-import ## Rebuild image + restart ana
 	$(KUBECTL) -n $(NS) rollout restart deployment/analyzer
 	$(KUBECTL) -n $(NS) rollout status deployment/analyzer --timeout=90s
 
+## --- P4 targets (incident recording + eval gate) ---
+
+.PHONY: loadgen
+loadgen: ## Apply the load generator (starts at 0 replicas)
+	$(KUBECTL) apply -f k8s/loadgen.yaml
+
+.PHONY: record
+record: loadgen ## Record labelled incidents from the live cluster (~70 min)
+	python3 scripts/record_incidents.py --reps 2
+
+.PHONY: test
+test: ## Unit tests (no cluster needed)
+	python3 -m unittest discover -s tests
+
+.PHONY: gate
+gate: ## Run the eval gate on the rules engine
+	python3 eval/gate.py --analyzer rules
+
 .PHONY: down
 down: ## Delete all SentinelOps resources from the cluster
 	-$(KUBECTL) delete namespace $(NS)

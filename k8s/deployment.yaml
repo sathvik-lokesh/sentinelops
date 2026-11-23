@@ -33,6 +33,10 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            # Lets scripts/record_incidents.py inject faults through GET /chaos.
+            # Cluster-internal only (ClusterIP service); set to "false" to lock it.
+            - name: CHAOS_ENABLED
+              value: "true"
           # Resource caps keep an 8GB laptop happy.
           resources:
             requests:

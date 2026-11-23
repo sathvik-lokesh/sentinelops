@@ -7,16 +7,29 @@ It exposes:
   GET /work      -> simulates CPU work (used to trigger load/anomalies)
   GET /health    -> liveness/readiness probe
   GET /metrics   -> Prometheus text format (requests, errors, in-flight, latency)
+  GET /chaos     -> fault injection, only when CHAOS_ENABLED=true (see _chaos below)
 
 No third-party deps on purpose: keeps the Docker image tiny and the RAM low.
 """
 import os
+import random
 import time
 import threading
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 POD_NAME = os.environ.get("POD_NAME", os.uname().nodename)
 PORT = int(os.environ.get("PORT", "8080"))
+CHAOS_ENABLED = os.environ.get("CHAOS_ENABLED", "false").lower() == "true"
+
+# Fault injection state, changed at runtime through /chaos so incidents can be
+# recorded without a redeploy. Each mode stands for one real root cause:
+#   errors -> a bad release: `level` = fraction of /work calls that return 500
+#   slow   -> a slow dependency: `level` = extra milliseconds per /work call
+#   hang   -> a stuck dependency: `level` = seconds each /work call blocks
+#   down   -> broken pod: /metrics answers 503, so Prometheus marks it down
+CHAOS_MODES = {"off", "errors", "slow", "hang", "down"}
+_chaos = {"mode": "off", "level": 0.0}
 
 # --- in-memory metrics (thread-safe enough for our scale) ---
 _lock = threading.Lock()
@@ -55,7 +68,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, "ok")
                 return
             if self.path == "/metrics":
+                if _chaos["mode"] == "down":
+                    self._send(503, "metrics unavailable (chaos: down)\n")
+                    return
                 self._send(200, self._render_metrics())
+                return
+            if self.path.startswith("/chaos"):
+                self._handle_chaos()
                 return
 
             _inc("requests_total")
@@ -63,6 +82,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.path.startswith("/work"):
                 # simulate CPU-bound work; attackers hammer this to create load
                 _inc("work_total")
+                mode, level = _chaos["mode"], _chaos["level"]
+                if mode == "errors" and random.random() < level:
+                    _inc("errors_total")
+                    self._send(500, "injected failure\n")
+                    return
+                if mode == "slow":
+                    time.sleep(level / 1000.0)
+                elif mode == "hang":
+                    time.sleep(level)
                 spin = 0
                 deadline = time.time() + 0.05  # 50ms of busy work
                 while time.time() < deadline:
@@ -83,6 +111,26 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 _metrics["inflight"] -= 1
                 _metrics["latency_sum_seconds"] += time.time() - start
+
+    def _handle_chaos(self):
+        """GET /chaos?mode=errors&level=0.3  (no query = show current state)."""
+        if not CHAOS_ENABLED:
+            self._send(403, "chaos disabled (set CHAOS_ENABLED=true)\n")
+            return
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        if "mode" in query:
+            mode = query["mode"][0]
+            try:
+                level = float(query.get("level", ["0"])[0])
+            except ValueError:
+                level = -1.0
+            if mode not in CHAOS_MODES or level < 0:
+                self._send(400, f"bad chaos request: mode={mode} level={level}\n")
+                return
+            _chaos["level"] = level
+            _chaos["mode"] = mode
+            print(f"[{POD_NAME}] chaos set: mode={mode} level={level}")
+        self._send(200, f"mode={_chaos['mode']} level={_chaos['level']}\n")
 
     def _render_metrics(self):
         with _lock:

@@ -19,18 +19,18 @@ Env:
 """
 import json
 import os
+import hashlib
 import urllib.request
+
+import policy
 
 ENABLED = os.environ.get("AI_ENABLED", "false").lower() == "true"
 BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
 API_KEY = os.environ.get("OPENAI_API_KEY", "")
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
-VALID_TYPES = {
-    "healthy", "error_spike", "latency_degradation",
-    "overload", "traffic_flood", "pod_down",
-}
-VALID_ACTIONS = {"none", "restart", "scale_out", "rollback"}
+VALID_TYPES = set(policy.TYPES)
+VALID_ACTIONS = set(policy.ACTIONS)
 
 SYSTEM_PROMPT = (
     "You are SentinelOps, an SRE assistant monitoring a Kubernetes service. "
@@ -53,6 +53,47 @@ def available():
     return ENABLED and bool(API_KEY)
 
 
+def request_body(snapshot):
+    """The exact chat-completions payload sent for this snapshot."""
+    return {
+        "model": MODEL,
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(snapshot, sort_keys=True)},
+        ],
+    }
+
+
+def request_key(snapshot):
+    """Stable hash of the request: a prompt, model or input change gives a new key."""
+    blob = json.dumps(request_body(snapshot), sort_keys=True).encode()
+    return hashlib.sha256(blob).hexdigest()[:16]
+
+
+def call(snapshot, timeout=20):
+    """Send the request and return the raw message content (raises on failure)."""
+    req = urllib.request.Request(
+        BASE_URL + "/chat/completions",
+        data=json.dumps(request_body(snapshot)).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {API_KEY}",
+            "User-Agent": "sentinelops-analyzer",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode())
+    return data["choices"][0]["message"]["content"]
+
+
+def parse(content, snapshot):
+    """Model output text -> guarded verdicts, or None if unusable."""
+    parsed = json.loads(content)
+    return _normalize(parsed.get("verdicts", []), snapshot)
+
+
 def analyze(snapshot, timeout=20):
     """
     Ask the LLM to classify the snapshot. Returns a list of verdicts on success,
@@ -61,28 +102,7 @@ def analyze(snapshot, timeout=20):
     if not available():
         return None
     try:
-        body = json.dumps({
-            "model": MODEL,
-            "temperature": 0,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": json.dumps(snapshot)},
-            ],
-        }).encode()
-        req = urllib.request.Request(
-            BASE_URL + "/chat/completions",
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {API_KEY}",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode())
-        content = data["choices"][0]["message"]["content"]
-        parsed = json.loads(content)
-        return _normalize(parsed.get("verdicts", []), snapshot)
+        return parse(call(snapshot, timeout), snapshot)
     except Exception as exc:  # noqa: BLE001 — any failure means "fall back to rules"
         print(f"[analyzer] AI analysis failed, falling back to rules: {exc}")
         return None
@@ -96,8 +116,11 @@ def _normalize(raw, snapshot):
         if pod not in snapshot:
             continue
         atype = v.get("type") if v.get("type") in VALID_TYPES else "healthy"
-        action = v.get("action") if v.get("action") in VALID_ACTIONS else "none"
+        proposed = str(v.get("action", ""))
         severity = v.get("severity") if v.get("severity") in {"ok", "warning", "critical"} else "ok"
+        # Guardrail: an action outside the allow-list for the claimed type is
+        # never passed on to remediation. Keep what the model proposed for audit.
+        action = proposed if policy.allowed(atype, proposed) else "none"
         out.append({
             "pod": pod,
             "anomaly": severity != "ok",
@@ -107,5 +130,7 @@ def _normalize(raw, snapshot):
             "reason": str(v.get("reason", ""))[:300],
             "metrics": {k: round(val, 4) for k, val in snapshot[pod].items()},
             "source": "ai",
+            "proposed_action": proposed,
+            "guardrail_blocked": action != proposed,
         })
     return out or None

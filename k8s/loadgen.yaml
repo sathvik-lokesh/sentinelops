@@ -1,0 +1,33 @@
+# Steady in-cluster load for incident recording (scripts/record_incidents.py
+# scales this). Each replica runs one curl loop: roughly 5-8 req/s against /work.
+# Starts at 0 replicas so applying it costs nothing.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: sentinelops
+  labels:
+    app: loadgen
+    app.kubernetes.io/part-of: sentinelops
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      containers:
+        - name: loadgen
+          image: curlimages/curl:8.11.1
+          command: ["sh", "-c"]
+          args:
+            - while true; do
+                curl -s -o /dev/null --max-time 10 http://target.sentinelops.svc.cluster.local/work;
+                sleep 0.1;
+              done
+          resources:
+            requests: {cpu: "10m", memory: "16Mi"}
+            limits: {cpu: "100m", memory: "32Mi"}
