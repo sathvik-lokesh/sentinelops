@@ -5,7 +5,7 @@ IMAGE      := sentinelops/target:dev
 ANALYZER_IMAGE := sentinelops/analyzer:dev
 NS         := sentinelops
 MON_NS     := monitoring
-KUBECTL    := sudo k3s kubectl
+KUBECTL    ?= sudo k3s kubectl
 APP_DIR    := app
 ANALYZER_DIR := analyzer
 
