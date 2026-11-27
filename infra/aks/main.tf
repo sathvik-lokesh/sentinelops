@@ -14,14 +14,16 @@ provider "azurerm" {
 }
 
 variable "location" {
+  # Azure for Students only allows italynorth, austriaeast, switzerlandnorth, norwayeast,
+  # francecentral (policy), and blocks the B-series there; austriaeast has DS2_v2_Promo + quota.
   description = "Student subscriptions often allow only a few regions; check before apply."
   type        = string
-  default     = "westeurope"
+  default     = "austriaeast"
 }
 
 variable "node_size" {
   type    = string
-  default = "Standard_B2s" # 2 vCPU / 4 GiB, enough for target + analyzer + prometheus + grafana
+  default = "Standard_DS2_v2_Promo" # 2 vCPU / 7 GiB; B2s is "NotAvailableForSubscription" on student subs
 }
 
 locals {

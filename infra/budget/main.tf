@@ -11,9 +11,10 @@ provider "azurerm" {
   features {}
 }
 
-variable "alert_email" {
-  description = "Where budget alerts go. Pass with TF_VAR_alert_email, never commit it."
-  type        = string
+variable "alert_emails" {
+  description = "Extra addresses for alerts (TF_VAR_alert_emails='[\"a@b\"]'); never commit them. The Owner role is always mailed."
+  type        = list(string)
+  default     = []
 }
 
 variable "monthly_budget_usd" {
@@ -44,20 +45,23 @@ resource "azurerm_consumption_budget_subscription" "guard" {
     threshold      = 50
     operator       = "GreaterThan"
     threshold_type = "Actual"
-    contact_emails = [var.alert_email]
+    contact_emails = var.alert_emails
+    contact_roles  = ["Owner"]
   }
   notification {
     enabled        = true
     threshold      = 90
     operator       = "GreaterThan"
     threshold_type = "Actual"
-    contact_emails = [var.alert_email]
+    contact_emails = var.alert_emails
+    contact_roles  = ["Owner"]
   }
   notification {
     enabled        = true
     threshold      = 100
     operator       = "GreaterThan"
     threshold_type = "Forecasted"
-    contact_emails = [var.alert_email]
+    contact_emails = var.alert_emails
+    contact_roles  = ["Owner"]
   }
 }
