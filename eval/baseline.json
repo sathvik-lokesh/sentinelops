@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "action_accuracy": 0.75,
+    "detection_recall": 0.7272727272727273,
+    "false_alarm_rate": 0.0,
+    "guardrail_blocks": 0,
+    "incidents": 72,
+    "pod_snapshots": 144,
+    "type_accuracy": 0.7916666666666666,
+    "unsafe_actions": 0
+  }
+}
