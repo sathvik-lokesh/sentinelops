@@ -155,3 +155,47 @@ down: ## Delete all SentinelOps resources from the cluster
 .PHONY: clean
 clean: down monitor-down ## Down + remove monitoring + local images
 	-docker rmi $(IMAGE) $(ANALYZER_IMAGE)
+
+## --- P4 targets (Azure: Terraform + AKS; see infra/) ---
+# The AKS kubeconfig lives in its own file so the k3s context is never touched.
+
+AKS_DIR    := infra/aks
+AKS_KUBE   := KUBECONFIG=$(CURDIR)/kubeconfig-aks kubectl
+ACR         = $(shell terraform -chdir=$(AKS_DIR) output -raw acr_login_server)
+
+.PHONY: aks-plan
+aks-plan: ## terraform plan for the AKS stack (needs `az login`)
+	terraform -chdir=$(AKS_DIR) init -input=false
+	terraform -chdir=$(AKS_DIR) plan -out=tfplan
+
+.PHONY: aks-apply
+aks-apply: ## Apply the saved plan, then fetch the AKS kubeconfig
+	terraform -chdir=$(AKS_DIR) apply tfplan
+	az aks get-credentials -g $$(terraform -chdir=$(AKS_DIR) output -raw resource_group) \
+	  -n $$(terraform -chdir=$(AKS_DIR) output -raw cluster_name) -f kubeconfig-aks --overwrite-existing
+
+.PHONY: aks-push
+aks-push: build analyzer-build ## Tag + push both images to the registry
+	az acr login -n $(ACR)
+	docker tag $(IMAGE) $(ACR)/$(IMAGE) && docker push $(ACR)/$(IMAGE)
+	docker tag $(ANALYZER_IMAGE) $(ACR)/$(ANALYZER_IMAGE) && docker push $(ACR)/$(ANALYZER_IMAGE)
+
+.PHONY: aks-deploy
+aks-deploy: ## Same manifests as k3s, image names pointed at the registry
+	$(AKS_KUBE) apply -f k8s/namespace.yaml
+	sed 's#image: sentinelops/#image: $(ACR)/sentinelops/#' k8s/deployment.yaml | $(AKS_KUBE) apply -f -
+	$(AKS_KUBE) apply -f k8s/service.yaml
+	sed 's#image: sentinelops/#image: $(ACR)/sentinelops/#' k8s/analyzer.yaml | $(AKS_KUBE) apply -f -
+	$(AKS_KUBE) apply -f k8s/monitoring.yaml
+	$(AKS_KUBE) -n $(NS) rollout status deployment/target --timeout=180s
+	$(AKS_KUBE) -n $(NS) rollout status deployment/analyzer --timeout=180s
+	$(AKS_KUBE) get pods -A -o wide
+
+.PHONY: aks-status
+aks-status: ## Pods on AKS
+	$(AKS_KUBE) get nodes,pods -A -o wide
+
+.PHONY: aks-destroy
+aks-destroy: ## Tear the whole AKS stack down (do this the same day)
+	terraform -chdir=$(AKS_DIR) destroy -auto-approve
+	rm -f kubeconfig-aks $(AKS_DIR)/tfplan

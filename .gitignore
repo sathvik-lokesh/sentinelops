@@ -4,3 +4,10 @@ __pycache__/
 .env
 *.log
 .DS_Store
+# terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+kubeconfig-aks
+tfplan
