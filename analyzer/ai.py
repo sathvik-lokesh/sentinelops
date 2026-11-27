@@ -15,7 +15,7 @@ Env:
     AI_ENABLED       "true" to attempt AI analysis (default false)
     OPENAI_BASE_URL  e.g. https://api.groq.com/openai/v1  (default OpenAI)
     OPENAI_API_KEY   the key
-    OPENAI_MODEL     e.g. llama-3.3-70b-versatile
+    OPENAI_MODEL     e.g. openai/gpt-oss-20b
 """
 import json
 import os

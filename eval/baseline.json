@@ -1,4 +1,14 @@
 {
+  "llm:openai/gpt-oss-20b": {
+    "action_accuracy": 0.7847222222222222,
+    "detection_recall": 0.5454545454545454,
+    "false_alarm_rate": 0.0,
+    "guardrail_blocks": 0,
+    "incidents": 72,
+    "pod_snapshots": 144,
+    "type_accuracy": 0.7569444444444444,
+    "unsafe_actions": 0
+  },
   "rules": {
     "action_accuracy": 0.75,
     "detection_recall": 0.7272727272727273,

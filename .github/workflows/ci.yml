@@ -21,6 +21,8 @@ jobs:
       - name: Eval gate (LLM, replayed answers, no API key)
         if: hashFiles('eval/cassettes/*.jsonl') != ''
         run: |
-          for f in eval/cassettes/*.jsonl; do
-            python eval/gate.py --analyzer llm --model "$(basename "$f" .jsonl)"
+          # model ids come from baseline.json ("llm:<model>"); cassette file names
+          # replace "/" with "_", so they can't be turned back into a model id
+          for m in $(python -c "import json; print(' '.join(k[4:] for k in json.load(open('eval/baseline.json')) if k.startswith('llm:')))"); do
+            python eval/gate.py --analyzer llm --model "$m"
           done

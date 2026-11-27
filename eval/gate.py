@@ -17,7 +17,7 @@ answers are re-recorded with --record and the new score is gated.
 
 Usage:
   python eval/gate.py --analyzer rules
-  python eval/gate.py --analyzer llm --model llama-3.3-70b-versatile [--record]
+  python eval/gate.py --analyzer llm --model openai/gpt-oss-20b [--record]
   python eval/gate.py --analyzer rules --write-baseline
 """
 import argparse
@@ -65,6 +65,22 @@ class Cassette:
             fh.write(json.dumps({"key": key, "content": content}) + "\n")
 
 
+def _call_with_retry(ai, snapshot, attempts=6):
+    """Recording only: wait out rate limits (429) and transient 5xx instead of dying."""
+    import time
+    import urllib.error
+
+    for i in range(attempts):
+        try:
+            return ai.call(snapshot, timeout=60)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 and exc.code < 500 or i == attempts - 1:
+                raise
+            wait = float(exc.headers.get("retry-after") or 0) or 10 * (i + 1)
+            print(f"  HTTP {exc.code}, retrying in {wait:.0f}s", file=sys.stderr)
+            time.sleep(min(wait, 120))
+
+
 def make_llm_runner(model, record):
     import ai  # imported late: reads OPENAI_MODEL from the env at import time
 
@@ -81,7 +97,7 @@ def make_llm_runner(model, record):
                 return []
             if not ai.API_KEY:
                 sys.exit("--record needs OPENAI_API_KEY (and OPENAI_BASE_URL)")
-            content = ai.call(snapshot, timeout=60)
+            content = _call_with_retry(ai, snapshot)
             tape.put(key, content)
         try:
             return ai.parse(content, snapshot) or []
@@ -155,7 +171,7 @@ def report(name, res, base, failures):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--analyzer", choices=["rules", "llm"], default="rules")
-    ap.add_argument("--model", default=os.environ.get("OPENAI_MODEL", "llama-3.3-70b-versatile"))
+    ap.add_argument("--model", default=os.environ.get("OPENAI_MODEL", "openai/gpt-oss-20b"))
     ap.add_argument("--incidents", default=os.path.join(HERE, "incidents", "*.jsonl"))
     ap.add_argument("--baseline", default=os.path.join(HERE, "baseline.json"))
     ap.add_argument("--tolerance", type=float, default=0.02)
