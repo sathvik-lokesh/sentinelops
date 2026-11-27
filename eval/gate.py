@@ -79,6 +79,11 @@ def _call_with_retry(ai, snapshot, attempts=6):
             wait = float(exc.headers.get("retry-after") or 0) or 10 * (i + 1)
             print(f"  HTTP {exc.code}, retrying in {wait:.0f}s", file=sys.stderr)
             time.sleep(min(wait, 120))
+        except (TimeoutError, urllib.error.URLError) as exc:
+            if i == attempts - 1:
+                raise
+            print(f"  network error ({exc}), retrying in {10 * (i + 1)}s", file=sys.stderr)
+            time.sleep(10 * (i + 1))
 
 
 def make_llm_runner(model, record):
