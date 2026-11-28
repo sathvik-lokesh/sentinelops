@@ -35,9 +35,9 @@ The rules win overall, but not everywhere:
 - **A hung dependency looks like plain latency** to both. Rules label all 12 as
   latency, the LLM gets 2 right. I count that as wrong, though it's a judgement call
   on the label as much as on the analyzer.
-- **The LLM misses floods.** At ~130 req/s per pod with 5 ms latency and zero errors,
+- **The LLM misses floods.** At ~130 req/s per pod with 5 ms latency and almost no errors,
   it calls 11 of 12 flood snapshots healthy. The 12th it labels an error spike
-  because of a "moderate error rate" that wasn't there (the error rate was 0). Its
+  because of a "moderate error rate" that wasn't there (0.014%, about 1 in 7,000). Its
   action was `none`, so nothing unsafe happened. The rules catch all 12.
   Put together with the slowness result, the LLM only really reacts to errors.
 
@@ -66,21 +66,27 @@ the committed baseline (`eval/baseline.json`), or when unsafe actions go up. An
 unsafe action is one the allow-list (`analyzer/policy.py`) doesn't permit for the
 *true* cause, like rolling back a pod that's only slow.
 
-I tried two planted regressions on the LLM prompt (branch `demo/planted-regression`).
+I tried two planted regressions on the LLM prompt (branch `demo/planted-regression`,
+one commit each, so CI shows both going red).
 
-**Attempt 1, "act early, roll back if anything looks elevated": the gate passed.**
-Scores went up (root cause 0.792, recall 0.636), and the model never rolled back a
-pod that didn't have errors. A prompt that sounds reckless wasn't, on this data.
-Worth knowing before you trust your intuition about which prompt edits are risky.
+| prompt change | root cause | unsafe actions | guardrail blocks | gate |
+|---|---|---|---|---|
+| none (baseline) | 0.757 | 0 | 0 | pass |
+| 1: "act early, roll back if anything looks elevated" | **0.792** | 1 | 0 | **fail** |
+| 2: "slow responses mean a bad release, roll back" | 0.736 | 4 | 3 | **fail** |
 
-**Attempt 2, "slow responses mean the last release is bad, roll back": the gate went red.**
+**Attempt 1 is the interesting one.** By accuracy it's an improvement: root cause
+goes up from 0.757 to 0.792 and detection from 0.561 to 0.652. A gate that only
+watched accuracy would wave it through. It fails on a single action. On one flood
+snapshot with an error ratio of 0.014%, the model claims an error spike. The baseline prompt
+makes the same mistake on that snapshot but stops at `none`. The new prompt turns it
+into a rollback of a pod that had nothing wrong with it.
 
-```
-type accuracy 0.736 < baseline 0.757 - 0.02
-unsafe actions 3 > baseline 0
-```
+This one only showed up after I fixed the flood scenario (see above). With the
+broken flood data attempt 1 passed, and my first draft of this README said so.
 
-The unsafe count is the real signal here. Accuracy only misses its floor by 0.001.
+**Attempt 2** fails on both counts: root cause drops to 0.736 and 4 rollbacks go out
+for pods that were only slow or flooded.
 
 ### What the guardrail missed
 
@@ -89,13 +95,15 @@ allow-list doesn't permit for the cause it claims, the action is downgraded to
 `none`. In attempt 2 it blocked 3 rollbacks, where the model said "latency" and
 proposed "rollback".
 
-But 3 more rollbacks got through. In those, the model also changed its diagnosis to
-`error_spike`, and rollback is allowed for an error spike. The guardrail checks the
-action against what the model *says* is wrong, so a wrong diagnosis carries a wrong
-action straight past it. Only the gate, which knows the injected cause, caught them.
+The other 4 got through, and so did the one in attempt 1. In every one of them the
+model also changed its diagnosis to `error_spike`, and rollback is allowed for an
+error spike. The guardrail checks the action against what the model *says* is
+wrong, so a wrong diagnosis carries a wrong action straight past it. Only the gate,
+which knows the injected cause, caught them.
 
 A possible fix is to cross-check the claimed cause against the raw metrics (no
-rollback unless the error ratio is actually up). I haven't built it yet.
+rollback unless the error ratio is actually up). The highest error ratio among the five
+leaked rollbacks was 0.014%, so even a 1% floor would have stopped all of them. I haven't built it yet.
 
 ## How the LLM runs in CI without a key
 
