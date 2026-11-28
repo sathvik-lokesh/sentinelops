@@ -1,0 +1,15 @@
+[analyzer] starting: poll every 10.0s, AI OFF (rules only), prometheus=http://prometheus.monitoring.svc.cluster.local:9090
+[analyzer] poll failed: <urlopen error [Errno 111] Connection refused>
+[analyzer:rules] all 0 pod(s) healthy
+[analyzer:rules] all 2 pod(s) healthy
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 46% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 39% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 40% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 38% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 38% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 38% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 35% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 36% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 35% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 35% exceeds critical 25% — likely a bad deploy.
+[analyzer:rules] ANOMALY pod=target-6f8cc7bfbb-5f6j8 type=error_spike severity=critical action=rollback :: Error ratio 36% exceeds critical 25% — likely a bad deploy.
