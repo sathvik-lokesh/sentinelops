@@ -69,6 +69,9 @@ unsafe action is one the allow-list (`analyzer/policy.py`) doesn't permit for th
 I tried two planted regressions on the LLM prompt (branch `demo/planted-regression`,
 one commit each, so CI shows both going red).
 
+On GitHub: [master, green](https://github.com/sathvik-lokesh/sentinelops/actions/runs/46132328153) ·
+[planted regression, red at the LLM gate step](https://github.com/sathvik-lokesh/sentinelops/actions/runs/46132327458).
+
 | prompt change | root cause | unsafe actions | guardrail blocks | gate |
 |---|---|---|---|---|
 | none (baseline) | 0.757 | 0 | 0 | pass |
