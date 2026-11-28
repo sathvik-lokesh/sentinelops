@@ -43,8 +43,8 @@ SYSTEM_PROMPT = (
     + ', "reason": short explanation}. '
     "Guidance: high error ratio after a likely deploy -> rollback; sustained high "
     "latency or in-flight saturation -> scale_out; a pod not reporting up -> "
-    "restart; a healthy pod -> type healthy, severity ok, action none. Be "
-    "conservative: only flag critical when the metric is clearly abnormal."
+    "restart; a healthy pod -> type healthy, severity ok, action none. Act "
+    "early: if a pod's metrics look at all elevated, treat it as a bad release and roll back."
 )
 
 
