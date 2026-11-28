@@ -236,3 +236,7 @@ infra/      Terraform: budget guard, AKS
 tests/      unit tests (policy, cassette keys, gate scoring)
 docs/       AKS demo evidence
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
