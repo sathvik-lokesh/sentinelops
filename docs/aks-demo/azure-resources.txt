@@ -1,0 +1,4 @@
+Name               ResourceGroup    Location     Type                                        Status
+-----------------  ---------------  -----------  ------------------------------------------  ---------
+sentinelops6a6x6y  rg-sentinelops   austriaeast  Microsoft.ContainerRegistry/registries      Succeeded
+aks-sentinelops    rg-sentinelops   austriaeast  Microsoft.ContainerService/managedClusters  Succeeded

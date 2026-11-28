@@ -1,0 +1,14 @@
+# 2026-11-28T08:46:06+01:00
+NAME                             STATUS   ROLES    AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+aks-system-42172103-vmss000000   Ready    <none>   4m16s   v1.36.5   10.224.0.4    <none>        Ubuntu 24.04.5 LTS   6.8.0-1073-azure (amd64)   containerd://2.3.7-4
+
+NAME                        READY   STATUS    RESTARTS   AGE     IP            NODE                             NOMINATED NODE   READINESS GATES
+analyzer-856ffb7b97-jht5s   1/1     Running   0          2m17s   10.224.0.30   aks-system-42172103-vmss000000   <none>           <none>
+loadgen-d79995bf-879v8      1/1     Running   0          114s    10.224.0.23   aks-system-42172103-vmss000000   <none>           <none>
+loadgen-d79995bf-sr98r      1/1     Running   0          115s    10.224.0.25   aks-system-42172103-vmss000000   <none>           <none>
+loadgen-d79995bf-sz9gg      1/1     Running   0          114s    10.224.0.18   aks-system-42172103-vmss000000   <none>           <none>
+target-6f8cc7bfbb-5f6j8     1/1     Running   0          2m19s   10.224.0.14   aks-system-42172103-vmss000000   <none>           <none>
+target-6f8cc7bfbb-xrjvn     1/1     Running   0          2m19s   10.224.0.26   aks-system-42172103-vmss000000   <none>           <none>
+NAME                          READY   STATUS    RESTARTS   AGE     IP            NODE                             NOMINATED NODE   READINESS GATES
+grafana-75bcb89577-b4f5x      1/1     Running   0          2m15s   10.224.0.31   aks-system-42172103-vmss000000   <none>           <none>
+prometheus-55cff59f9d-txbtc   1/1     Running   0          2m16s   10.224.0.13   aks-system-42172103-vmss000000   <none>           <none>

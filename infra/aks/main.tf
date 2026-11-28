@@ -64,6 +64,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
     node_count                  = 1
     vm_size                     = var.node_size
     os_disk_size_gb             = 30
+    os_disk_type                = "Ephemeral" # lives on the VM cache (86 GiB on DS2_v2): no managed-disk charge
     temporary_name_for_rotation = "systmp"
   }
 

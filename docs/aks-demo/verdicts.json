@@ -1,0 +1,261 @@
+{
+ "ai_enabled": false,
+ "last_poll_ok": true,
+ "last_error": "",
+ "latest": [
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 38% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 7.6727,
+    "err_rate": 2.8909,
+    "inflight": 1.0,
+    "latency": 0.0576,
+    "up": 1.0,
+    "err_ratio": 0.3768
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:46:15Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-xrjvn",
+   "anomaly": false,
+   "type": "healthy",
+   "severity": "ok",
+   "action": "none",
+   "reason": "Within normal bounds.",
+   "metrics": {
+    "req_rate": 8.1818,
+    "err_rate": 0.0,
+    "inflight": 3.0,
+    "latency": 0.0851,
+    "up": 1.0,
+    "err_ratio": 0.0
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:46:15Z"
+  }
+ ],
+ "history": [
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 46% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 1.1051,
+    "err_rate": 0.5073,
+    "inflight": 1.0,
+    "latency": 0.042,
+    "up": 1.0,
+    "err_ratio": 0.4591
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:44:25Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 39% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 2.3683,
+    "err_rate": 0.9123,
+    "inflight": 2.0,
+    "latency": 0.0528,
+    "up": 1.0,
+    "err_ratio": 0.3852
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:44:35Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 40% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 3.8058,
+    "err_rate": 1.5051,
+    "inflight": 2.0,
+    "latency": 0.0521,
+    "up": 1.0,
+    "err_ratio": 0.3955
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:44:45Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 38% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 5.1848,
+    "err_rate": 1.9744,
+    "inflight": 1.0,
+    "latency": 0.0536,
+    "up": 1.0,
+    "err_ratio": 0.3808
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:44:55Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 38% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 6.2,
+    "err_rate": 2.3742,
+    "inflight": 1.0,
+    "latency": 0.0541,
+    "up": 1.0,
+    "err_ratio": 0.3829
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:45:05Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 38% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 7.3894,
+    "err_rate": 2.7989,
+    "inflight": 2.0,
+    "latency": 0.054,
+    "up": 1.0,
+    "err_ratio": 0.3788
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:45:15Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 35% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 7.3273,
+    "err_rate": 2.5455,
+    "inflight": 1.0,
+    "latency": 0.0575,
+    "up": 1.0,
+    "err_ratio": 0.3474
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:45:25Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 36% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 7.3091,
+    "err_rate": 2.6364,
+    "inflight": 2.0,
+    "latency": 0.0569,
+    "up": 1.0,
+    "err_ratio": 0.3607
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:45:35Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 35% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 7.1818,
+    "err_rate": 2.5273,
+    "inflight": 1.0,
+    "latency": 0.0599,
+    "up": 1.0,
+    "err_ratio": 0.3519
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:45:45Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 35% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 7.2,
+    "err_rate": 2.5091,
+    "inflight": 1.0,
+    "latency": 0.0591,
+    "up": 1.0,
+    "err_ratio": 0.3485
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:45:55Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 36% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 7.4182,
+    "err_rate": 2.6909,
+    "inflight": 1.0,
+    "latency": 0.0582,
+    "up": 1.0,
+    "err_ratio": 0.3627
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:46:05Z"
+  },
+  {
+   "pod": "target-6f8cc7bfbb-5f6j8",
+   "anomaly": true,
+   "type": "error_spike",
+   "severity": "critical",
+   "action": "rollback",
+   "reason": "Error ratio 38% exceeds critical 25% \u2014 likely a bad deploy.",
+   "metrics": {
+    "req_rate": 7.6727,
+    "err_rate": 2.8909,
+    "inflight": 1.0,
+    "latency": 0.0576,
+    "up": 1.0,
+    "err_ratio": 0.3768
+   },
+   "source": "rules",
+   "ts": "2026-11-28T07:46:15Z"
+  }
+ ]
+}
