@@ -23,10 +23,10 @@ once to Azure Kubernetes Service with Terraform, demoed and destroyed in 21 minu
 
 | engine | root cause | action | detection recall | false alarms | unsafe actions |
 |---|---|---|---|---|---|
-| rules | **0.792** | 0.750 | **0.727** | 0 | 0 |
-| LLM (`openai/gpt-oss-20b` on Groq) | 0.757 | **0.785** | 0.545 | 0 | 0 |
+| rules | **0.875** | **0.833** | **0.909** | 0 | 0 |
+| LLM (`openai/gpt-oss-20b` on Groq) | 0.757 | 0.785 | 0.561 | 0 | 0 |
 
-Neither engine wins outright:
+The rules win overall, but not everywhere:
 
 - **The LLM catches every error spike** (18/18), including the mild 5% one the rules
   miss (rules: 12/18, their warning threshold is a 10% error ratio).
@@ -35,10 +35,26 @@ Neither engine wins outright:
 - **A hung dependency looks like plain latency** to both. Rules label all 12 as
   latency, the LLM gets 2 right. I count that as wrong, though it's a judgement call
   on the label as much as on the analyzer.
-- **Traffic floods were never detected**, by either engine. That's the test, not the
-  analyzer: 14 curl loops only push ~19 req/s per pod and the flood threshold is
-  80. I didn't lower the threshold to fit this data, since tuning rules on the set
-  that scores them would make the number meaningless.
+- **The LLM misses floods.** At ~130 req/s per pod with 5 ms latency and zero errors,
+  it calls 11 of 12 flood snapshots healthy. The 12th it labels an error spike
+  because of a "moderate error rate" that wasn't there (the error rate was 0). Its
+  action was `none`, so nothing unsafe happened. The rules catch all 12.
+  Put together with the slowness result, the LLM only really reacts to errors.
+
+### The flood scenario, and why its first version was broken
+
+The first recording never reached flood levels: both engines saw ~19 req/s per pod
+against a flood threshold of 80 and called it healthy. Lowering the threshold to fit
+would have meant tuning the rules on the data that scores them, so I fixed the test
+instead and kept the threshold.
+
+The cause wasn't the load generator. Each target pod is capped at 250m CPU and every
+`/work` request burns 50 ms of CPU, so a pod tops out near 18 `/work` req/s however
+hard you push. Extra `/work` traffic just turns into latency, which is overload, not
+a flood. The flood scenario now adds a separate `floodgen` deployment that sends
+cheap requests to `/` (think bots hitting a front page) on top of the normal
+traffic. The other 22 runs were left exactly as recorded. Only the 2 flood runs were
+re-recorded, and the rules engine didn't change.
 
 Snapshots inside one scenario run are correlated, so treat this as 24 runs with
 repeat readings, not 144 independent samples.
@@ -191,7 +207,8 @@ make aks-destroy   # same day
 - Small, synthetic incidents: one fault at a time, one small service, no real
   traffic patterns. Good enough to show the gate catching a regression, not to rank
   analyzers in general.
-- The flood scenario never reached flood levels (see above).
+- Floods are cheap requests only. A flood of expensive requests looks like overload
+  here, and both engines would call it that.
 - No closed loop yet: actions are recommended, not carried out.
 - The cassette approach freezes the LLM's answers. If the provider changes the model
   behind the same name, CI won't notice until someone re-records.

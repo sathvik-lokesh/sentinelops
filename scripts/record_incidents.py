@@ -11,6 +11,8 @@ Truth per pod:
   off -> healthy               errors -> error_spike (a bad release)
   slow -> latency_degradation  hang -> overload (a stuck dependency)
   down -> pod_down             flood (no fault, heavy load) -> traffic_flood, every pod
+The flood is cheap requests to `/` from k8s/loadgen.yaml's floodgen on top of the
+normal /work load (see that file for why /work alone can't make a flood).
 Pods without a fault are labelled healthy.
 
 Needs: `make up monitor analyzer` done, and `kubectl apply -f k8s/loadgen.yaml`.
@@ -48,7 +50,7 @@ SCENARIOS = [
     ("hang-2s", "hang", 2, 6),
     ("hang-5s", "hang", 5, 6),
     ("down", "down", 0, 3),
-    ("flood", "flood", 0, 14),
+    ("flood", "flood", 0, 3),  # + FLOOD_REPLICAS floodgen pods
 ]
 
 
@@ -72,8 +74,12 @@ def set_chaos(pod, mode, level):
             f"import urllib.request;print(urllib.request.urlopen('{url}').read().decode())")
 
 
-def set_load(replicas):
+FLOOD_REPLICAS = 3  # ~130 req/s per target pod, threshold is 80
+
+
+def set_load(replicas, flood=0):
     kubectl("-n", NS, "scale", "deployment/loadgen", f"--replicas={replicas}")
+    kubectl("-n", NS, "scale", "deployment/floodgen", f"--replicas={flood}")
 
 
 def snapshot():
@@ -117,7 +123,8 @@ def main():
                 victim = pods[(i + rep) % len(pods)]  # alternate which pod is hit
                 for p in pods:
                     set_chaos(p, "off", 0)
-                set_load(load)
+                flood = FLOOD_REPLICAS if mode == "flood" else 0
+                set_load(load, flood)
                 if mode not in ("off", "flood"):
                     set_chaos(victim, mode, level)
                 print(f"[{time.strftime('%H:%M:%S')}] {sid}: {mode} level={level} "
@@ -134,7 +141,8 @@ def main():
                     rows.append({
                         "id": f"{sid}-s{k}", "scenario": sid,
                         "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                        "fault": {"mode": mode, "level": level, "pod": victim, "load": load},
+                        "fault": {"mode": mode, "level": level, "pod": victim, "load": load,
+                                  "flood_replicas": flood},
                         "snapshot": snap, "truth": truth,
                     })
                     if k < args.snaps - 1:

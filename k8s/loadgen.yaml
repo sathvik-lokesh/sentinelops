@@ -31,3 +31,46 @@ spec:
           resources:
             requests: {cpu: "10m", memory: "16Mi"}
             limits: {cpu: "100m", memory: "32Mi"}
+---
+# Flood traffic for the traffic_flood scenario: many cheap requests to `/` (think
+# bots hammering the front page) on top of the normal loadgen traffic to /work.
+# Each replica runs LOOPS parallel curl loops with no pause. Why `/` and not
+# /work: a target pod is capped at 250m CPU and /work burns 50 ms of CPU, so a
+# pod tops out near 18 /work req/s; extra /work traffic only turns into latency,
+# which is overload, not a flood. A separate deployment so the other scenarios
+# keep the exact load they were recorded with. Starts at 0 replicas.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: floodgen
+  namespace: sentinelops
+  labels:
+    app: floodgen
+    app.kubernetes.io/part-of: sentinelops
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: floodgen
+  template:
+    metadata:
+      labels:
+        app: floodgen
+    spec:
+      containers:
+        - name: floodgen
+          image: curlimages/curl:8.11.1
+          env:
+            - name: LOOPS
+              value: "12"
+          command: ["sh", "-c"]
+          args:
+            - for i in $(seq "$LOOPS"); do
+                (while true; do
+                  curl -s -o /dev/null --max-time 10 http://target.sentinelops.svc.cluster.local/;
+                done) &
+              done;
+              wait
+          resources:
+            requests: {cpu: "50m", memory: "16Mi"}
+            limits: {cpu: "500m", memory: "64Mi"}
