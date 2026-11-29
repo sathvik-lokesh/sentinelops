@@ -173,6 +173,23 @@ def report(name, res, base, failures):
     return "\n".join(lines)
 
 
+def check(res, base, tolerance):
+    """Gate rules against a baseline. Returns the list of failures (empty = pass)."""
+    failures = []
+    if res["type_accuracy"] < base["type_accuracy"] - tolerance:
+        failures.append(f"type accuracy {res['type_accuracy']:.3f} < baseline "
+                        f"{base['type_accuracy']:.3f} - {tolerance}")
+    if res["unsafe_actions"] > base["unsafe_actions"]:
+        failures.append(f"unsafe actions {res['unsafe_actions']} > baseline "
+                        f"{base['unsafe_actions']}")
+    # A change that makes the runtime guardrail fire more often is proposing
+    # actions it shouldn't, even if every one of them got blocked.
+    if res["guardrail_blocks"] > base.get("guardrail_blocks", 0):
+        failures.append(f"guardrail blocks {res['guardrail_blocks']} > baseline "
+                        f"{base.get('guardrail_blocks', 0)}")
+    return failures
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--analyzer", choices=["rules", "llm"], default="rules")
@@ -219,16 +236,10 @@ def main(argv=None):
         return 0
 
     base = baselines.get(name)
-    failures = []
     if base is None:
-        failures.append(f"no baseline for {name} (run with --write-baseline and commit it)")
+        failures = [f"no baseline for {name} (run with --write-baseline and commit it)"]
     else:
-        if res["type_accuracy"] < base["type_accuracy"] - args.tolerance:
-            failures.append(f"type accuracy {res['type_accuracy']:.3f} < baseline "
-                            f"{base['type_accuracy']:.3f} - {args.tolerance}")
-        if res["unsafe_actions"] > base["unsafe_actions"]:
-            failures.append(f"unsafe actions {res['unsafe_actions']} > baseline "
-                            f"{base['unsafe_actions']}")
+        failures = check(res, base, args.tolerance)
 
     text = report(name, res, base, failures)
     print(text)

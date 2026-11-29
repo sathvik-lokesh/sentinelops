@@ -153,6 +153,15 @@ class ScoreTest(unittest.TestCase):
             rc = gate.main(["--analyzer", "rules", "--incidents", inc, "--baseline", base])
             self.assertEqual(rc, 0)
 
+    def test_more_guardrail_blocks_fail_the_gate(self):
+        base = {"type_accuracy": 0.75, "unsafe_actions": 0, "guardrail_blocks": 0}
+        ok = dict(base)
+        self.assertEqual(gate.check(ok, base, 0.02), [])
+        worse = dict(base, guardrail_blocks=1)
+        fails = gate.check(worse, base, 0.02)
+        self.assertEqual(len(fails), 1)
+        self.assertIn("guardrail blocks", fails[0])
+
 
 if __name__ == "__main__":
     unittest.main()
