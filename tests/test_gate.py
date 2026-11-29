@@ -73,6 +73,42 @@ class GuardrailTest(unittest.TestCase):
             ai.SYSTEM_PROMPT = old
 
 
+class EvidenceTest(unittest.TestCase):
+    """The leak the planted regressions found: a wrong diagnosis carries a
+    rollback past an allow-list that only checks the claimed cause."""
+
+    def _verdict(self, metrics):
+        content = json.dumps({"verdicts": [
+            {"pod": "p", "type": "error_spike", "severity": "critical",
+             "action": "rollback", "reason": "x"}]})
+        return ai.parse(content, {"p": metrics})[0]
+
+    def test_rollback_without_errors_is_blocked(self):
+        # slow pod, misdiagnosed as an error spike (0.014% errors, like the leaks)
+        v = self._verdict(snap(latency=0.6, err_ratio=0.00014))
+        self.assertEqual(v["action"], "none")
+        self.assertTrue(v["guardrail_blocked"])
+        self.assertEqual(v["guardrail_reason"], "metrics")
+
+    def test_rollback_with_errors_passes(self):
+        v = self._verdict(snap(err_ratio=0.05))
+        self.assertEqual(v["action"], "rollback")
+        self.assertFalse(v["guardrail_blocked"])
+        self.assertIsNone(v["guardrail_reason"])
+
+    def test_allow_list_reason(self):
+        content = json.dumps({"verdicts": [
+            {"pod": "p", "type": "healthy", "severity": "warning",
+             "action": "rollback", "reason": "x"}]})
+        v = ai.parse(content, {"p": snap(err_ratio=0.5)})[0]
+        self.assertEqual(v["guardrail_reason"], "allow_list")
+
+    def test_rules_rollbacks_have_evidence(self):
+        for r in (0.0, 0.009, 0.01, 0.15, 0.3, 0.9):
+            v = detector.detect({"p": snap(err_ratio=r)})[0]
+            self.assertTrue(policy.evidence_ok(v["action"], v["metrics"]), v)
+
+
 class ScoreTest(unittest.TestCase):
     INCIDENTS = [
         {"id": "a", "snapshot": {"p1": snap(up=0.0), "p2": snap()},

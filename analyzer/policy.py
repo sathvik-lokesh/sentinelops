@@ -8,13 +8,22 @@ Used twice:
     count unsafe actions (e.g. a rollback proposed for a healthy pod).
 
 The rules engine is written to stay inside this table; tests check that.
+
+The table alone trusts the cause the model CLAIMS. A model that misdiagnoses a
+slow pod as an error spike gets its rollback through. So rollback also needs
+evidence in the raw metrics: the pod's error ratio must actually be up
+(evidence_ok below). That check never looks at the claimed cause.
 """
+import os
 
 TYPES = (
     "healthy", "error_spike", "latency_degradation",
     "overload", "traffic_flood", "pod_down",
 )
 ACTIONS = ("none", "restart", "scale_out", "rollback")
+
+# A rollback needs at least this error ratio on the pod itself (1% by default).
+ROLLBACK_MIN_ERR_RATIO = float(os.environ.get("ROLLBACK_MIN_ERR_RATIO", "0.01"))
 
 # First entry = the preferred action. "none" is allowed for every anomaly
 # (alert-only is never unsafe); a disruptive action outside the list is.
@@ -34,3 +43,10 @@ def allowed(atype, action):
 
 def preferred(atype):
     return ALLOWED[atype][0]
+
+
+def evidence_ok(action, metrics):
+    """True if the raw metrics back the action, whatever cause was claimed."""
+    if action == "rollback":
+        return metrics.get("err_ratio", 0.0) >= ROLLBACK_MIN_ERR_RATIO
+    return True

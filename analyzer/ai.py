@@ -118,9 +118,16 @@ def _normalize(raw, snapshot):
         atype = v.get("type") if v.get("type") in VALID_TYPES else "healthy"
         proposed = str(v.get("action", ""))
         severity = v.get("severity") if v.get("severity") in {"ok", "warning", "critical"} else "ok"
-        # Guardrail: an action outside the allow-list for the claimed type is
-        # never passed on to remediation. Keep what the model proposed for audit.
-        action = proposed if policy.allowed(atype, proposed) else "none"
+        # Guardrail, two checks. (1) the action must be on the allow-list for the
+        # claimed type; (2) the raw metrics must back it (no rollback without
+        # errors), so a wrong diagnosis can't carry a wrong action through.
+        # A blocked action becomes "none"; what the model proposed is kept for audit.
+        if not policy.allowed(atype, proposed):
+            action, blocked_by = "none", "allow_list"
+        elif not policy.evidence_ok(proposed, snapshot[pod]):
+            action, blocked_by = "none", "metrics"
+        else:
+            action, blocked_by = proposed, None
         out.append({
             "pod": pod,
             "anomaly": severity != "ok",
@@ -131,6 +138,7 @@ def _normalize(raw, snapshot):
             "metrics": {k: round(val, 4) for k, val in snapshot[pod].items()},
             "source": "ai",
             "proposed_action": proposed,
-            "guardrail_blocked": action != proposed,
+            "guardrail_blocked": blocked_by is not None,
+            "guardrail_reason": blocked_by,
         })
     return out or None
